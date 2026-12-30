@@ -1,16 +1,19 @@
+
 name: Update TV Playlist
 
 on:
-  push:
-    paths:
-      - 'my_channels.m3u'
-      - '.github/workflows/update-playlist.yml'
   schedule:
-    - cron: '*/30 * * * *'
+    # Every Sunday at 00:00 UTC (6:00 AM Bangladesh time)
+    - cron: '0 0 * * 0'
+
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: update-tv-playlist
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -20,18 +23,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download external playlist
-        run: |
-          curl -L \
-            "https://raw.githubusercontent.com/srhady/Hady/refs/heads/main/akash_live.m3u" \
-            -o akash_live.m3u
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
 
-      - name: Combine playlists
-        run: |
-          echo "#EXTM3U" > tv.m3u
-
-          tail -n +2 my_channels.m3u >> tv.m3u
-          tail -n +2 akash_live.m3u >> tv.m3u
+      - name: Update stream URLs
+        run: python scripts/update_playlist.py
 
       - name: Commit changes
         run: |
@@ -41,8 +39,8 @@ jobs:
           git add tv.m3u
 
           if git diff --cached --quiet; then
-            echo "No changes."
+            echo "No changes detected."
           else
-            git commit -m "Update TV playlist"
+            git commit -m "Automatically update TV stream URLs"
             git push
           fi
